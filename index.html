@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>التحقق من الفتل - Torsional Irregularity</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 15px;
+        }
+        h1 { text-align: center; color: #2c3e50; font-size: 22px; }
+        .container {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
+        }
+        h2 { color: #2980b9; font-size: 18px; border-bottom: 2px solid #2980b9; padding-bottom: 5px; }
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .input-group label { font-weight: bold; font-size: 14px; min-width: 80px; }
+        .input-group select, .input-group input {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            flex: 1;
+            min-width: 100px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 4px 2px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        th { background-color: #f2f2f2; font-weight: bold; white-space: nowrap; }
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 4px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: center;
+        }
+        .readonly-cell {
+            background-color: #f9f9f9;
+            font-weight: bold;
+            padding: 4px;
+            font-size: 12px;
+        }
+        .btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            margin: 3px 2px;
+        }
+        .btn-green { background: #27ae60; color: white; }
+        .btn-red { background: #e74c3c; color: white; }
+        .btn-blue { background: #2980b9; color: white; }
+        .btn-orange { background: #f39c12; color: white; }
+        .pass { background-color: #d4edda; color: #155724; font-weight: bold; }
+        .fail { background-color: #f8d7da; color: #721c24; font-weight: bold; }
+        .na-cell { background-color: #e2e3e5; color: #383d41; }
+        .results { margin-top: 15px; display: none; }
+        .summary-box { background: #eaf2f8; padding: 10px; border-radius: 6px; margin-top: 10px; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-weight: bold; margin-left: 5px; font-size: 12px; }
+        .note { font-size: 12px; color: #555; background: #eaf2f8; padding: 8px; border-radius: 4px; margin: 10px 0; }
+        @media (max-width: 600px) {
+            table { font-size: 10px; }
+            input { font-size: 10px; }
+            .btn { font-size: 11px; padding: 4px 8px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>📐 التحقق من عدم الانتظام على الفتل</h1>
+    <p style="text-align:center; font-size:14px;">(Torsional Irregularity) - حالات التحميل الأربع</p>
+
+    <div class="container">
+        <h2>1. اختيار حالة التحميل</h2>
+        <div class="input-group">
+            <label>حالة التحميل:</label>
+            <select id="loadCase">
+                <option value="EYB">EYB (Y direction, B)</option>
+                <option value="EYA">EYA (Y direction, A)</option>
+                <option value="EXB">EXB (X direction, B)</option>
+                <option value="EXA">EXA (X direction, A)</option>
+            </select>
+            <span id="dimensionLabel" style="font-weight:bold; font-size:14px;">البعد: Dx</span>
+        </div>
+        <div class="note">📌 ملاحظة: البعد D يُستخدم لحساب قيمة Overwrite (Ax × 0.05 × D).</div>
+    </div>
+
+    <div class="container">
+        <h2>2. بيانات الطوابق</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>الطابق</th>
+                    <th>Δmax</th>
+                    <th>Δavg</th>
+                    <th>Δ/Δavg</th>
+                    <th>δmax</th>
+                    <th>δavg</th>
+                    <th>δ/δavg</th>
+                    <th>منتظم؟</th>
+                    <th>Ax</th>
+                    <th id="dimensionHeader">D (م)</th>
+                    <th>Overwrite</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- يتم إضافة الصفوف هنا -->
+            </tbody>
+        </table>
+        <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+            <button class="btn btn-green" onclick="addRow()">➕ إضافة</button>
+            <button class="btn btn-red" onclick="deleteRow()">🗑️ حذف</button>
+            <button class="btn btn-blue" onclick="analyze()">🧮 تحليل</button>
+            <button class="btn btn-orange" onclick="clearAll()">🔄 مسح</button>
+        </div>
+    </div>
+
+    <div class="container results" id="resultBox">
+        <h2>3. ملخص النتائج</h2>
+        <div id="resultContent"></div>
+    </div>
+
+    <script>
+        let currentDimension = 'Dx';
+
+        function updateDimensionLabel() {
+            const loadCase = document.getElementById('loadCase').value;
+            const dim = (loadCase === 'EYB' || loadCase === 'EYA') ? 'Dx' : 'Dy';
+            currentDimension = dim;
+            document.getElementById('dimensionLabel').textContent = `البعد: ${dim}`;
+            document.getElementById('dimensionHeader').textContent = dim;
+            const rows = document.querySelectorAll('#tableBody tr');
+            const defaultD = (dim === 'Dx') ? '17.5' : '30.3';
+            rows.forEach(row => {
+                const dInput = row.cells[9].querySelector('input');
+                if (dInput && !dInput.value) dInput.value = defaultD;
+            });
+        }
+
+        document.getElementById('loadCase').addEventListener('change', function() {
+            updateDimensionLabel();
+            analyze();
+        });
+
+        function addRow() {
+            const tbody = document.getElementById('tableBody');
+            const idx = tbody.rows.length + 1;
+            const defaultD = (currentDimension === 'Dx') ? '17.5' : '30.3';
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><input type="text" class="floor-name" value="طابق ${idx}" style="width:60px;"></td>
+                <td><input type="number" class="delta-max" value="${(Math.random()*5 + 5).toFixed(2)}" step="0.001"></td>
+                <td><input type="number" class="delta-avg" value="${(Math.random()*4 + 4).toFixed(2)}" step="0.001"></td>
+                <td class="readonly-cell ratio-delta">-</td>
+                <td><input type="number" class="story-delta-max" value="${(Math.random()*20 + 10).toFixed(2)}" step="0.001"></td>
+                <td><input type="number" class="story-delta-avg" value="${(Math.random()*15 + 8).toFixed(2)}" step="0.001"></td>
+                <td class="readonly-cell ratio-story">-</td>
+                <td class="readonly-cell regular-cell">-</td>
+                <td class="readonly-cell ax-cell">-</td>
+                <td><input type="number" class="dimension-d" value="${defaultD}" step="0.1" min="0.1"></td>
+                <td class="readonly-cell overwrite-cell">-</td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        function deleteRow() {
+            const tbody = document.getElementById('tableBody');
+            if (tbody.rows.length > 0) tbody.deleteRow(-1);
+        }
+
+        function clearAll() {
+            document.getElementById('tableBody').innerHTML = '';
+            addRow();
+            document.getElementById('resultBox').style.display = 'none';
+        }
+
+        function analyze() {
+            const rows = document.querySelectorAll('#tableBody tr');
+            if (rows.length === 0) { alert('أضف طوابق أولاً.'); return; }
+            const loadCase = document.getElementById('loadCase').value;
+            const dim = currentDimension;
+            let results = [];
+            let hasIrregular = false;
+
+            rows.forEach((row, idx) => {
+                const cells = row.cells;
+                const floorName = cells[0].querySelector('input')?.value || `طابق ${idx+1}`;
+                const deltaMax = parseFloat(cells[1].querySelector('input').value) || 0;
+                const deltaAvg = parseFloat(cells[2].querySelector('input').value) || 0.001;
+                const storyMax = parseFloat(cells[4].querySelector('input').value) || 0;
+                const storyAvg = parseFloat(cells[5].querySelector('input').value) || 0.001;
+                const D = parseFloat(cells[9].querySelector('input').value) || 0.1;
+
+                const ratioDelta = deltaMax / deltaAvg;
+                const ratioStory = storyMax / storyAvg;
+                cells[3].textContent = ratioDelta.toFixed(3);
+                cells[6].textContent = ratioStory.toFixed(3);
+
+                let regular = '';
+                if (ratioDelta > 1.2) { regular = 'لا'; hasIrregular = true; } 
+                else { regular = 'نعم'; }
+                cells[7].textContent = regular;
+                cells[7].className = 'readonly-cell regular-cell ' + (regular === 'نعم' ? 'pass' : 'fail');
+
+                let Ax = '';
+                if (regular === 'لا') {
+                    let temp = Math.pow((ratioStory / 1.2), 2);
+                    if (temp < 1) temp = 1;
+                    if (temp > 3) temp = 3;
+                    Ax = temp;
+                } else { Ax = 'NA'; }
+                cells[8].textContent = (typeof Ax === 'number') ? Ax.toFixed(4) : Ax;
+                cells[8].className = 'readonly-cell ax-cell ' + (Ax === 'NA' ? 'na-cell' : '');
+
+                let overwrite = '';
+                if (Ax === 'NA' || Ax === 1) { overwrite = 'NA'; } 
+                else { overwrite = Ax * 0.05 * D; overwrite = Math.round(overwrite * 1000) / 1000; }
+                cells[10].textContent = (typeof overwrite === 'number') ? overwrite.toFixed(3) : overwrite;
+                cells[10].className = 'readonly-cell overwrite-cell ' + (overwrite === 'NA' ? 'na-cell' : '');
+
+                results.push({ floor: floorName, ratioDelta, ratioStory, regular, Ax, overwrite, isIrregular: (regular === 'لا') });
+            });
+
+            displaySummary(results, loadCase, dim);
+        }
+
+        function displaySummary(results, loadCase, dim) {
+            const box = document.getElementById('resultBox');
+            const content = document.getElementById('resultContent');
+            const total = results.length;
+            const irregularCount = results.filter(r => r.isIrregular).length;
+            const regularCount = total - irregularCount;
+
+            let html = `
+                <h3 style="font-size:16px;">نتائج حالة التحميل <span style="background:#2980b9;color:#fff;padding:2px 8px;border-radius:12px;">${loadCase}</span></h3>
+                <table>
+                    <thead><tr><th>الطابق</th><th>Δ/Δavg</th><th>δ/δavg</th><th>منتظم؟</th><th>Ax</th><th>Overwrite (م)</th></tr></thead>
+                    <tbody>
+            `;
+            results.forEach(r => {
+                const bg = r.isIrregular ? '#f8d7da' : '#d4edda';
+                const color = r.isIrregular ? '#721c24' : '#155724';
+                html += `<tr style="background:${bg};color:${color};"><td>${r.floor}</td><td>${r.ratioDelta.toFixed(3)}</td><td>${r.ratioStory.toFixed(3)}</td><td>${r.regular}</td><td>${(typeof r.Ax === 'number')?r.Ax.toFixed(4):r.Ax}</td><td>${(typeof r.overwrite === 'number')?r.overwrite.toFixed(3):r.overwrite}</td></tr>`;
+            });
+            html += `</tbody></table>
+                <div class="summary-box">
+                    <p><span class="badge" style="background:#d4edda;color:#155724;">✅ منتظم: ${regularCount}</span>
+                       <span class="badge" style="background:#f8d7da;color:#721c24;">⚠️ غير منتظم: ${irregularCount}</span></p>
+                    <p style="font-weight:bold;">${irregularCount === 0 ? '✅ المبنى منتظم فتلياً.' : '⚠️ يوجد عدم انتظام فتلي. يجب تطبيق Ax.'}</p>
+                    <p style="font-size:12px;color:#555;">* Overwrite = Ax × 0.05 × ${dim} (تُطبق عند Ax > 1).</p>
+                </div>
+            `;
+            content.innerHTML = html;
+            box.style.display = 'block';
+        }
+
+        function loadSampleData() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            const loadCase = document.getElementById('loadCase').value;
+            let data = [];
+            if (loadCase === 'EYB' || loadCase === 'EYA') {
+                data = [{n:'Roof',dM:4.743,dA:4.571,sM:30.769,sA:29.122,D:9.8},{n:'Floor4',dM:9.271,dA:7.123,sM:38.253,sA:28.426,D:30.3},{n:'Floor2',dM:10.288,dA:7.466,sM:18.838,sA:13.755,D:30.3},{n:'Parking',dM:0.542,dA:0.389,sM:0.542,sA:0.498,D:38.3}];
+            } else {
+                data = [{n:'Roof',dM:5.629,dA:5.495,sM:27.885,sA:27.078,D:17.5},{n:'Floor4',dM:6.085,dA:5.921,sM:22.295,sA:21.623,D:17.5},{n:'Floor2',dM:5.583,dA:5.402,sM:10.131,sA:9.806,D:17.5},{n:'Parking',dM:0.449,dA:0.251,sM:0.449,sA:0.443,D:25.5}];
+            }
+            data.forEach((d,i) => {
+                if(i>0) addRow();
+                const rows = document.querySelectorAll('#tableBody tr');
+                const row = rows[i];
+                if(row){
+                    row.cells[0].querySelector('input').value = d.n;
+                    row.cells[1].querySelector('input').value = d.dM;
+                    row.cells[2].querySelector('input').value = d.dA;
+                    row.cells[4].querySelector('input').value = d.sM;
+                    row.cells[5].querySelector('input').value = d.sA;
+                    row.cells[9].querySelector('input').value = d.D;
+                }
+            });
+            analyze();
+        }
+
+        window.onload = function() {
+            updateDimensionLabel();
+            addRow();
+            loadSampleData();
+        };
+    </script>
+</body>
+</html>
